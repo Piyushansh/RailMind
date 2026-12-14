@@ -12,6 +12,7 @@ import com.railmind.train.SeatEntities.Coach;
 import com.railmind.train.dto.TrainDtos.*;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -59,12 +60,29 @@ public class TrainSearchService {
     // counts (via buildClassAvailability -> seatAvailabilityRepo.countBy...), and caching
     // that would let two users see stale seat counts and both attempt to book a seat that
     // is no longer actually available. See RedisConfig for what IS safely cached and why.
+    @Transactional(readOnly = true)
     public List<TrainSearchResult> search(String sourceCode, String destinationCode, LocalDate date,
                                            String travelClass, String sortBy) {
-        Station source = stationRepository.findByCode(sourceCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Unknown source station: " + sourceCode));
-        Station destination = stationRepository.findByCode(destinationCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Unknown destination station: " + destinationCode));
+        if (date == null) {
+            throw new BadRequestException("Journey date is required.");
+        }
+        if (date.isBefore(LocalDate.now())) {
+            throw new BadRequestException("Journey date cannot be in the past.");
+        }
+        String normalizedSource = sourceCode == null ? "" : sourceCode.trim();
+        String normalizedDestination = destinationCode == null ? "" : destinationCode.trim();
+        if (normalizedSource.isBlank()) {
+            throw new BadRequestException("Source station is required.");
+        }
+        if (normalizedDestination.isBlank()) {
+            throw new BadRequestException("Destination station is required.");
+        }
+        Station source = stationRepository.findByCodeIgnoreCase(normalizedSource)
+                .orElseGet(() -> stationRepository.findFirstByNameIgnoreCase(normalizedSource)
+                        .orElseThrow(() -> new ResourceNotFoundException("Unknown source station: " + normalizedSource)));
+        Station destination = stationRepository.findByCodeIgnoreCase(normalizedDestination)
+                .orElseGet(() -> stationRepository.findFirstByNameIgnoreCase(normalizedDestination)
+                        .orElseThrow(() -> new ResourceNotFoundException("Unknown destination station: " + normalizedDestination)));
         if (source.getId().equals(destination.getId())) {
             throw new BadRequestException("Source and destination must be different stations.");
         }
@@ -134,6 +152,7 @@ public class TrainSearchService {
     }
 
     @org.springframework.cache.annotation.Cacheable(value = "trainDetails", key = "#trainId")
+    @Transactional(readOnly = true)
     public TrainDetailsDto getTrainDetails(Long trainId) {
         Train train = trainRepo.findById(trainId)
                 .orElseThrow(() -> new ResourceNotFoundException("No train found with id " + trainId));
@@ -147,6 +166,7 @@ public class TrainSearchService {
     }
 
     // Intentionally NOT cached - this is the live, mutable seat-availability read path.
+    @Transactional(readOnly = true)
     public List<AvailabilityDto> getAvailability(Long scheduleId) {
         TrainSchedule ts = scheduleRepo.findById(scheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("No schedule found with id " + scheduleId));
@@ -158,6 +178,15 @@ public class TrainSearchService {
                 .map(e -> new AvailabilityDto(scheduleId, e.getKey(), e.getValue(),
                         (int) seatAvailabilityRepo.countByScheduleIdAndSeat_Coach_TravelClassAndStatus(scheduleId, e.getKey(), "AVAILABLE")))
                 .toList();
+    }
+
+    public void validateScheduleBelongsToTrain(Long scheduleId, Long trainId) {
+        TrainSchedule schedule = scheduleRepo.findById(scheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("No schedule found with id " + scheduleId));
+        if (!schedule.getTrain().getId().equals(trainId)) {
+            throw new com.railmind.common.exceptions.AppExceptions.BadRequestException(
+                    "scheduleId does not belong to the supplied trainId.");
+        }
     }
 
     /** Distance (km) and duration (minutes) between two stations on a given train's route. */

@@ -35,17 +35,20 @@ class DomainEventConsumerTest {
         String payload = objectMapper.writeValueAsString(event);
 
         when(repo.findByEventId(event.eventId())).thenReturn(Optional.empty());
-        when(repo.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        java.util.List<String> statuses = new java.util.ArrayList<>();
+        when(repo.save(any())).thenAnswer(inv -> {
+            KafkaEventLog saved = inv.getArgument(0);
+            statuses.add(saved.getStatus());
+            return saved;
+        });
 
         consumer.onEvent(payload, "booking-events", acknowledgment);
 
         verify(acknowledgment).acknowledge();
         verify(metrics).kafkaEventProcessed("booking-events", true);
 
-        var captor = org.mockito.ArgumentCaptor.forClass(KafkaEventLog.class);
-        verify(repo, times(2)).save(captor.capture());
-        assertThat(captor.getAllValues().get(0).getStatus()).isEqualTo("RECEIVED");
-        assertThat(captor.getAllValues().get(1).getStatus()).isEqualTo("PROCESSED");
+        verify(repo, times(2)).save(any());
+        assertThat(statuses).containsExactly("RECEIVED", "PROCESSED");
         assertThat(MDC.get("correlationId")).isNull();
     }
 

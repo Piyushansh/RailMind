@@ -109,7 +109,7 @@ public class NotificationService {
 
         @Override
         public void send(String toEmail, String subject, String body) {
-            log.info("[mock email] to={} subject=\"{}\" body=\"{}\"", toEmail, subject, body);
+            log.info("[mock email] to={} subject=\"{}\"", toEmail, subject);
         }
     }
 }

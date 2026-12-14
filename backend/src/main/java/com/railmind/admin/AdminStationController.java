@@ -3,6 +3,7 @@ package com.railmind.admin;
 import com.railmind.admin.dto.AdminDtos.*;
 import com.railmind.audit.AuditService;
 import com.railmind.auth.CurrentUser;
+import com.railmind.common.PaginationUtils;
 import com.railmind.station.StationService;
 import com.railmind.station.dto.StationDto;
 import jakarta.validation.Valid;
@@ -11,6 +12,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import java.util.Set;
 
 /**
  * Admin-only station management. Protected both by the path rule in
@@ -40,8 +42,9 @@ public class AdminStationController {
                                           @RequestParam(defaultValue = "20") int size,
                                           @RequestParam(defaultValue = "name") String sortBy,
                                           @RequestParam(defaultValue = "asc") String sortDir) {
-        var sort = Sort.by(sortDir.equalsIgnoreCase("desc") ? Sort.Direction.DESC : Sort.Direction.ASC, sortBy);
-        return PageResponse.from(stationService.adminList(query, active, PageRequest.of(page, size, sort)));
+        var sort = PaginationUtils.sort(sortBy, sortDir, Set.of("name", "code", "active", "createdAt"), "name");
+        return PageResponse.from(stationService.adminList(query, active,
+                PageRequest.of(PaginationUtils.page(page), PaginationUtils.size(size), sort)));
     }
 
     @PostMapping

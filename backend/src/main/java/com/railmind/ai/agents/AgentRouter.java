@@ -2,6 +2,7 @@ package com.railmind.ai.agents;
 
 import com.railmind.ai.agents.AgentDtos.AgentToolRequest;
 import com.railmind.ai.agents.AgentDtos.AgentToolResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -28,6 +29,7 @@ public class AgentRouter {
     private final Map<String, Agent> toolToAgent = new HashMap<>();
     private final List<Agent> agents;
 
+    @Autowired
     public AgentRouter(JourneyPlanningAgent journeyPlanningAgent, BookingAgent bookingAgent,
                         PolicyRagAgent policyRagAgent, DisruptionAgent disruptionAgent,
                         TripGuardianAgent tripGuardianAgent) {

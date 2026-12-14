@@ -3,6 +3,7 @@ package com.railmind.admin;
 import com.railmind.admin.dto.AdminDtos.PageResponse;
 import com.railmind.cancellation.CancellationRepositories.RefundRepo;
 import com.railmind.cancellation.CancellationEntities.Refund;
+import com.railmind.common.PaginationUtils;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -41,7 +42,8 @@ public class AdminRefundController {
     @GetMapping
     public PageResponse<RefundAdminDto> list(@RequestParam(defaultValue = "0") int page,
                                               @RequestParam(defaultValue = "20") int size) {
-        var result = refundRepo.findAll(PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt")))
+        var result = refundRepo.findAll(PageRequest.of(PaginationUtils.page(page), PaginationUtils.size(size),
+                        Sort.by(Sort.Direction.DESC, "createdAt")))
                 .map(RefundAdminDto::from);
         return PageResponse.from(result);
     }

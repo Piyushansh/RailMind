@@ -3,6 +3,7 @@ package com.railmind.admin;
 import com.railmind.admin.dto.AdminDtos.PageResponse;
 import com.railmind.audit.AuditService;
 import com.railmind.auth.CurrentUser;
+import com.railmind.common.PaginationUtils;
 import com.railmind.common.exceptions.AppExceptions.ConflictException;
 import com.railmind.common.exceptions.AppExceptions.ResourceNotFoundException;
 import com.railmind.train.ScheduleEntities.TrainSchedule;
@@ -77,7 +78,7 @@ public class AdminScheduleController {
         var spec = SpecUtils.<TrainSchedule>and(
                 trainId != null ? (Specification<TrainSchedule>) (root, q, cb) -> cb.equal(root.get("train").get("id"), trainId) : null,
                 SpecUtils.equalsValue("status", status));
-        var result = scheduleRepo.findAll(spec, PageRequest.of(page, size, sort)).map(ScheduleAdminDto::from);
+        var result = scheduleRepo.findAll(spec, PageRequest.of(PaginationUtils.page(page), PaginationUtils.size(size), sort)).map(ScheduleAdminDto::from);
         return PageResponse.from(result);
     }
 

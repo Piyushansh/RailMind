@@ -21,7 +21,7 @@ export function StationPicker({
   const { data: results } = useQuery({
     queryKey: ['stations', query],
     queryFn: () => stationsApi.search(query),
-    enabled: open && query.trim().length > 0,
+    enabled: open,
   });
 
   useEffect(() => {

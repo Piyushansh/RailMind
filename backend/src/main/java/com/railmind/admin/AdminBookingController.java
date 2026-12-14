@@ -3,6 +3,7 @@ package com.railmind.admin;
 import com.railmind.admin.dto.AdminDtos.PageResponse;
 import com.railmind.audit.AuditService;
 import com.railmind.auth.CurrentUser;
+import com.railmind.common.PaginationUtils;
 import com.railmind.booking.BookingEntities.Booking;
 import com.railmind.booking.BookingRepositories.BookingRepo;
 import com.railmind.booking.BookingRepositories.PnrRepo;
@@ -17,6 +18,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import java.util.Set;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -70,13 +72,13 @@ public class AdminBookingController {
                                                @RequestParam(defaultValue = "20") int size,
                                                @RequestParam(defaultValue = "createdAt") String sortBy,
                                                @RequestParam(defaultValue = "desc") String sortDir) {
-        var sort = Sort.by(sortDir.equalsIgnoreCase("desc") ? Sort.Direction.DESC : Sort.Direction.ASC, sortBy);
+        var sort = PaginationUtils.sort(sortBy, sortDir, Set.of("createdAt", "status", "totalFare"), "createdAt");
         var spec = SpecUtils.<Booking>and(
                 SpecUtils.equalsValue("status", status),
                 userEmail != null && !userEmail.isBlank()
                         ? (Specification<Booking>) (root, q, cb) -> cb.like(cb.lower(root.get("user").get("email")), "%" + userEmail.toLowerCase() + "%")
                         : null);
-        var result = bookingRepo.findAll(spec, PageRequest.of(page, size, sort)).map(this::toAdminDto);
+        var result = bookingRepo.findAll(spec, PageRequest.of(PaginationUtils.page(page), PaginationUtils.size(size), sort)).map(this::toAdminDto);
         return PageResponse.from(result);
     }
 

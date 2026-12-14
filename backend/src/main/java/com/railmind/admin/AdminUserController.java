@@ -4,10 +4,12 @@ import com.railmind.admin.dto.AdminDtos.ActivationRequest;
 import com.railmind.admin.dto.AdminDtos.PageResponse;
 import com.railmind.audit.AuditService;
 import com.railmind.auth.CurrentUser;
+import com.railmind.auth.RefreshTokenRepository;
 import com.railmind.auth.User;
 import com.railmind.auth.UserRepository;
 import com.railmind.common.exceptions.AppExceptions.ConflictException;
 import com.railmind.common.exceptions.AppExceptions.ResourceNotFoundException;
+import com.railmind.common.PaginationUtils;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import org.springframework.data.domain.PageRequest;
@@ -36,11 +38,14 @@ public class AdminUserController {
     private final UserRepository userRepository;
     private final AuditService auditService;
     private final CurrentUser currentUser;
+    private final RefreshTokenRepository refreshTokenRepository;
 
-    public AdminUserController(UserRepository userRepository, AuditService auditService, CurrentUser currentUser) {
+    public AdminUserController(UserRepository userRepository, AuditService auditService, CurrentUser currentUser,
+                               RefreshTokenRepository refreshTokenRepository) {
         this.userRepository = userRepository;
         this.auditService = auditService;
         this.currentUser = currentUser;
+        this.refreshTokenRepository = refreshTokenRepository;
     }
 
     public record UserAdminDto(Long id, String fullName, String email, String phone,
@@ -62,7 +67,8 @@ public class AdminUserController {
                                             @RequestParam(defaultValue = "20") int size,
                                             @RequestParam(defaultValue = "fullName") String sortBy,
                                             @RequestParam(defaultValue = "asc") String sortDir) {
-        var sort = Sort.by(sortDir.equalsIgnoreCase("desc") ? Sort.Direction.DESC : Sort.Direction.ASC, sortBy);
+        var sort = PaginationUtils.sort(sortBy, sortDir,
+                Set.of("fullName", "email", "emailVerified", "enabled", "createdAt"), "fullName");
         var spec = SpecUtils.<User>and(
                 query != null && !query.isBlank()
                         ? (Specification<User>) (root, q, cb) -> cb.or(
@@ -73,7 +79,8 @@ public class AdminUserController {
                 role != null && !role.isBlank()
                         ? (Specification<User>) (root, q, cb) -> cb.like(root.get("roles"), "%" + role + "%")
                         : null);
-        var result = userRepository.findAll(spec, PageRequest.of(page, size, sort)).map(UserAdminDto::from);
+        var result = userRepository.findAll(spec,
+                PageRequest.of(PaginationUtils.page(page), PaginationUtils.size(size), sort)).map(UserAdminDto::from);
         return PageResponse.from(result);
     }
 
@@ -92,6 +99,13 @@ public class AdminUserController {
         User user = userRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("User not found"));
         user.setEnabled(request.active());
         user = userRepository.save(user);
+        if (!request.active()) {
+            refreshTokenRepository.findByUser_IdAndRevokedFalse(id)
+                    .forEach(token -> {
+                        token.setRevoked(true);
+                        refreshTokenRepository.save(token);
+                    });
+        }
         auditService.log(actorId, request.active() ? "ADMIN_UNBLOCKED_USER" : "ADMIN_BLOCKED_USER",
                 "User", id, "email=" + user.getEmail());
         return UserAdminDto.from(user);

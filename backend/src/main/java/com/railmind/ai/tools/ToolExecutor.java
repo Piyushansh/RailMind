@@ -127,8 +127,10 @@ public class ToolExecutor {
      * only the user's own explicit follow-up action can commit money or seats.
      */
     private ObjectNode createBookingDraft(JsonNode input) {
+        validateDraftInput(input);
         Long trainId = input.get("trainId").asLong();
         Long scheduleId = input.get("scheduleId").asLong();
+        trainSearchService.validateScheduleBelongsToTrain(scheduleId, trainId);
         String travelClass = input.get("travelClass").asText();
         int passengerCount = input.get("passengerCount").asInt();
         if (passengerCount < 1 || passengerCount > 6) {
@@ -165,6 +167,25 @@ public class ToolExecutor {
         node.put("note", "This is a DRAFT only - nothing has been booked, no seat is held, and no payment has been taken. "
                 + "To actually book, the user must confirm and call POST /api/v1/bookings themselves.");
         return node;
+    }
+
+    private void validateDraftInput(JsonNode input) {
+        if (input == null || !input.isObject()) throw new BadRequestException("Malformed tool arguments.");
+        for (String field : List.of("trainId", "scheduleId", "travelClass", "passengerCount",
+                "sourceStationCode", "destinationStationCode")) {
+            if (!input.has(field) || input.get(field).isNull()) {
+                throw new BadRequestException("Missing required tool argument: " + field);
+            }
+        }
+        if (!input.path("trainId").isIntegralNumber() || !input.path("scheduleId").isIntegralNumber()
+                || !input.path("passengerCount").isIntegralNumber()) {
+            throw new BadRequestException("Tool arguments contain invalid numeric values.");
+        }
+        if (input.path("travelClass").asText().length() > 20
+                || input.path("sourceStationCode").asText().length() > 20
+                || input.path("destinationStationCode").asText().length() > 20) {
+            throw new BadRequestException("Tool arguments are oversized.");
+        }
     }
 
     private com.railmind.train.dto.JourneyPlanDtos.JourneyPlanResult planJourney(JsonNode input) {

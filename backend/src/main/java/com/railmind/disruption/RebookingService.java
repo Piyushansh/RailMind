@@ -120,6 +120,7 @@ public class RebookingService {
                 bp.getPassenger().getFullName(),
                 bp.getPassenger().getAge(),
                 bp.getPassenger().getGender(),
-                bp.getBerthPreference());
+                bp.getBerthPreference(),
+                null);
     }
 }

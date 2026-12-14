@@ -36,18 +36,23 @@ class TrainEventConsumerTest {
         String payload = objectMapper.writeValueAsString(event);
 
         when(kafkaEventLogRepository.findByEventId(event.eventId())).thenReturn(Optional.empty());
-        when(kafkaEventLogRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        java.util.List<String> statuses = new java.util.ArrayList<>();
+        java.util.List<String> correlations = new java.util.ArrayList<>();
+        when(kafkaEventLogRepository.save(any())).thenAnswer(inv -> {
+            KafkaEventLog saved = inv.getArgument(0);
+            statuses.add(saved.getStatus());
+            correlations.add(saved.getCorrelationId());
+            return saved;
+        });
 
         consumer.onTrainEvent(payload, acknowledgment);
 
         verify(disruptionService).handleTrainEvent(any());
         verify(acknowledgment).acknowledge();
 
-        var captor = org.mockito.ArgumentCaptor.forClass(KafkaEventLog.class);
-        verify(kafkaEventLogRepository, times(2)).save(captor.capture());
-        assertThat(captor.getAllValues().get(0).getStatus()).isEqualTo("RECEIVED");
-        assertThat(captor.getAllValues().get(1).getStatus()).isEqualTo("PROCESSED");
-        assertThat(captor.getAllValues().get(1).getCorrelationId()).isEqualTo(event.correlationId());
+        verify(kafkaEventLogRepository, times(2)).save(any());
+        assertThat(statuses).containsExactly("RECEIVED", "PROCESSED");
+        assertThat(correlations).containsExactly(event.correlationId(), event.correlationId());
         assertThat(MDC.get("correlationId")).as("MDC must be cleared after processing").isNull();
     }
 

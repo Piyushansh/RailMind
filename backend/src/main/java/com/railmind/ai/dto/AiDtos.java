@@ -1,12 +1,13 @@
 package com.railmind.ai.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public class AiDtos {
 
     public record ChatRequest(
             Long conversationId,
-            @NotBlank String message
+            @NotBlank @Size(max = 4000) String message
     ) {}
 
     public record ChatResponse(

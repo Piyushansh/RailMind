@@ -99,7 +99,7 @@ public class AuthService {
             authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(email, req.password()));
         } catch (org.springframework.security.core.AuthenticationException ex) {
             loginAttemptService.recordFailure(email);
-            throw ex;
+            throw new UnauthorizedException("Invalid email or password.");
         }
         loginAttemptService.recordSuccess(email);
 
@@ -124,6 +124,10 @@ public class AuthService {
 
         User user = userRepository.findByEmail(claims.getSubject())
                 .orElseThrow(() -> new UnauthorizedException("Account no longer exists."));
+        if (!user.isEnabled()) {
+            revokeAllTokensForUser(user.getId());
+            throw new UnauthorizedException("This account is disabled.");
+        }
 
         String presentedHash = jwtService.hashToken(req.refreshToken());
         RefreshToken stored = refreshTokenRepository.findByTokenHash(presentedHash).orElse(null);

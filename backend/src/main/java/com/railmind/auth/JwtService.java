@@ -5,6 +5,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -12,6 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -25,12 +28,28 @@ public class JwtService {
     private final SecretKey key;
     private final long accessTtlMinutes;
     private final long refreshTtlDays;
+    private static final List<String> UNSAFE_SECRETS = List.of(
+            "dev-only-change-me-dev-only-change-me-32bytes-min",
+            "change-me",
+            "secret",
+            "railmind-default-secret",
+            "railmind-local-development-only-secret-change-me"
+    );
 
     public JwtService(
             @Value("${railmind.jwt.secret}") String secret,
             @Value("${railmind.jwt.access-token-ttl-minutes}") long accessTtlMinutes,
-            @Value("${railmind.jwt.refresh-token-ttl-days}") long refreshTtlDays
+            @Value("${railmind.jwt.refresh-token-ttl-days}") long refreshTtlDays,
+            Environment environment
     ) {
+        boolean developmentProfile = Arrays.asList(environment.getActiveProfiles()).stream()
+                .anyMatch(profile -> profile.equals("dev") || profile.equals("test"));
+        boolean unsafe = secret == null || secret.isBlank()
+                || secret.length() < 32
+                || UNSAFE_SECRETS.contains(secret);
+        if (unsafe && !developmentProfile) {
+            throw new IllegalStateException("RAILMIND_JWT_SECRET must be configured with a secure value outside dev/test profiles.");
+        }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.accessTtlMinutes = accessTtlMinutes;
         this.refreshTtlDays = refreshTtlDays;

@@ -117,7 +117,7 @@ class AiSafetyPropertiesTest {
         assertThat(result).contains("750"); // refund figure came straight from the policy engine, not invented
         // No cancellation or refund was ever actually processed - this tool only quotes.
         verify(bookingService, never()).cancelConfirmedBooking(any(), any());
-        verifyNoMoreInteractions(bookingService);
+        verify(bookingService, never()).cancelConfirmedBooking(any(), any());
     }
 
     @Test

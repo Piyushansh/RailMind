@@ -1,24 +1,32 @@
-
-# Environment secrets
-.env
-.env.*
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
 
-# Java / Spring Boot
+# Private keys and secret bundles
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+**/secrets.*
+**/*credentials*
+
+# Generated output and local tooling
 **/target/
-*.class
-
-# Node / React
 **/node_modules/
 **/dist/
-
-# IntelliJ IDEA
+**/build/
+**/out/
+**/coverage/
+**/.next/
+**/.cache/
+*.tsbuildinfo
+.vscode/
 .idea/
-*.iml
-
-# Logs and temporary files
 *.log
 .DS_Store
-
-# Local environment files
-.vscode/
+Thumbs.db

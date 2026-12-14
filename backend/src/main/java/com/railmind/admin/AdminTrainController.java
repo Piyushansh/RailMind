@@ -3,6 +3,7 @@ package com.railmind.admin;
 import com.railmind.admin.dto.AdminDtos.*;
 import com.railmind.audit.AuditService;
 import com.railmind.auth.CurrentUser;
+import com.railmind.common.PaginationUtils;
 import com.railmind.train.Fare;
 import com.railmind.train.ScheduleEntities.Route;
 import com.railmind.train.ScheduleEntities.RouteStation;
@@ -17,6 +18,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import java.util.Set;
 
 import java.util.List;
 
@@ -87,7 +89,7 @@ public class AdminTrainController {
                                              @RequestParam(defaultValue = "20") int size,
                                              @RequestParam(defaultValue = "number") String sortBy,
                                              @RequestParam(defaultValue = "asc") String sortDir) {
-        var sort = Sort.by(sortDir.equalsIgnoreCase("desc") ? Sort.Direction.DESC : Sort.Direction.ASC, sortBy);
+        var sort = PaginationUtils.sort(sortBy, sortDir, Set.of("number", "name", "trainType", "active", "createdAt"), "number");
         var spec = SpecUtils.<Train>and(
                 query != null && !query.isBlank()
                         ? (Specification<Train>) (root, q, cb) -> cb.or(
@@ -95,7 +97,7 @@ public class AdminTrainController {
                                 cb.like(cb.lower(root.get("name")), "%" + query.toLowerCase() + "%"))
                         : null,
                 SpecUtils.equalsValue("active", active));
-        var result = trainRepo.findAll(spec, PageRequest.of(page, size, sort)).map(TrainAdminDto::from);
+        var result = trainRepo.findAll(spec, PageRequest.of(PaginationUtils.page(page), PaginationUtils.size(size), sort)).map(TrainAdminDto::from);
         return PageResponse.from(result);
     }
 

@@ -34,7 +34,7 @@ public class StationService {
     }
 
     public Station getByCodeOrThrow(String code) {
-        return repository.findByCode(code)
+        return repository.findByCodeIgnoreCase(code == null ? "" : code.trim())
                 .orElseThrow(() -> new ResourceNotFoundException("No station found with code " + code));
     }
 

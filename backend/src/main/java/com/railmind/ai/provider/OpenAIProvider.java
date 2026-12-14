@@ -17,7 +17,7 @@ import java.util.List;
  *
  * The API key is read from ${OPENAI_API_KEY} (see application.yml) and is
  * never sent to, or readable by, the frontend - it only ever leaves this
- * process as an outbound Authorization header to api.openai.com.
+ * process as an outbound Authorization header to the configured OpenAI-compatible base URL.
  */
 @Component
 public class OpenAIProvider implements AIProvider {

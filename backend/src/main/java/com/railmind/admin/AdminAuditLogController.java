@@ -3,6 +3,7 @@ package com.railmind.admin;
 import com.railmind.admin.dto.AdminDtos.PageResponse;
 import com.railmind.audit.AuditLog;
 import com.railmind.audit.AuditLogRepository;
+import com.railmind.common.PaginationUtils;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -49,7 +50,8 @@ public class AdminAuditLogController {
                         : null,
                 SpecUtils.equalsValue("actorUserId", actorUserId),
                 SpecUtils.equalsValue("entityType", entityType));
-        var result = repository.findAll(spec, PageRequest.of(page, size, sort)).map(AuditLogDto::from);
+        var result = repository.findAll(spec,
+                PageRequest.of(PaginationUtils.page(page), PaginationUtils.size(size), sort)).map(AuditLogDto::from);
         return PageResponse.from(result);
     }
 }
